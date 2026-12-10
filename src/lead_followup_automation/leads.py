@@ -5,7 +5,7 @@ import csv
 import io
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 
@@ -46,6 +46,11 @@ class Lead:
     status: str = "new"
     score: float = 0.0
     grade: str = "D"
+    # v2 optional fields (defaults keep the v1 constructor fully compatible)
+    timezone: str = "Asia/Shanghai"
+    deal_value: float = 0.0
+    first_contact_at: datetime | None = None
+    extra: dict[str, str] = field(default_factory=dict)
 
     @property
     def email_key(self) -> str:
@@ -85,6 +90,16 @@ def leads_from_csv_text(text: str) -> list[Lead]:
             size = int(float(row.get("company_size") or 0))
         except ValueError:
             size = 0
+        try:
+            deal_value = float(row.get("deal_value") or 0)
+        except ValueError:
+            deal_value = 0.0
+        first_contact = None
+        if row.get("first_contact_at"):
+            try:
+                first_contact = datetime.fromisoformat(row["first_contact_at"])
+            except ValueError:
+                first_contact = None
         leads.append(Lead(
             lead_id=row.get("lead_id") or f"L{i:04d}",
             name=row.get("name") or f"Lead {i}",
@@ -97,6 +112,9 @@ def leads_from_csv_text(text: str) -> list[Lead]:
             pain_point=row.get("pain_point", ""),
             behavior_signals=_parse_signals(row.get("behavior_signals", "")),
             created_at=created,
+            timezone=row.get("timezone") or "Asia/Shanghai",
+            deal_value=deal_value,
+            first_contact_at=first_contact,
         ))
     return leads
 

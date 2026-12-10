@@ -1,0 +1,36 @@
+# lead-followup-automation
+
+> Zero-dependency Python 3.11+ toolkit (standard library only) that turns a messy lead spreadsheet into a deterministic follow-up decision core: who to contact today, when (in each lead's local timezone), with what message, whether the first-response SLA was met, what a reply means, and what the open pipeline is expected to be worth. It does not send email/SMS and has no database or network access.
+
+## Install and run
+
+- Requires Python 3.11+. No third-party dependencies.
+- Demo: `PYTHONPATH=src python3 examples/demo.py`
+- Tests: `PYTHONPATH=src python3 -m unittest discover -s tests` (178 tests)
+- Benchmark: `PYTHONPATH=src python3 benchmarks/bench.py` (10,000 leads)
+- CLI: `PYTHONPATH=src python3 -m lead_followup_automation <dedupe|sla|intent|ics|score|forecast|import-crm> ...`
+
+## Core API (package `lead_followup_automation`, version 2.0.0)
+
+- Import: `leads_from_csv_text(text)`, `import_csv(path)`, `import_crm_csv_text(text)` (CRM alias mapping + report, unmapped columns preserved in `Lead.extra`)
+- Dedupe: `deduplicate(leads)` exact; `fuzzy_deduplicate(leads)` fuzzy merge with `MergeAudit` records (domain+name, phone-last4+company)
+- Scoring: `score_all(leads)`, `score_lead(lead, rules)`, `ScoringRules` (A>=70/B>=50/C>=30)
+- Cadence and templates: `Cadence().due_tasks(leads, today)`, `render_for_step(lead, step, channel)`
+- Pipeline and funnel: `Pipeline().transition(lead, stage)`, `funnel_report(leads, log)`
+- SLA: `check_sla(leads, now, SLAConfig(...))` per-grade first-response limits, violations with overdue hours
+- Intent: `classify_intent(text)` rule-based CN/EN (not ML), returns intent, confidence, matched-phrase evidence; `classify_batch`, `explain`, `suggested_action`
+- Timezones: `schedule_sends(leads, today=...)`, `next_send_time(tz, not_before_utc)`, `send_time_for_due_date(tz, date)` (zoneinfo, DST-correct)
+- Sequence analytics: `analyze_sequence(events)` per-step reply/conversion rates, drop-off, best-step recommendation
+- Forecast: `forecast_pipeline(leads, rates=None, log=None)` expected value with 80% interval, labeled an estimate
+- Calendar: `build_ics(events)`, `events_from_sends(sends, leads_by_id)`, `parse_ics(text)` round-trip parser
+
+## Data model
+
+`Lead` fields: lead_id, name, company, email, phone, source, industry, company_size, pain_point, behavior_signals, created_at, status, score, grade, timezone (default Asia/Shanghai), deal_value, first_contact_at, extra. Pipeline stages: new, following, contacted, interested, won, lost.
+
+## Notes for agents
+
+- All v1 APIs are backward compatible in v2; prefer `fuzzy_deduplicate` over `deduplicate` for real-world lists, and score before merging so the highest-scored record survives.
+- Intent results are rule-based evidence, not ML predictions; route `unknown` and `complaint` to a human.
+- Forecast output is an estimate with an interval, not a revenue guarantee.
+- CLI user errors exit with code 2 and a Chinese stderr message.
